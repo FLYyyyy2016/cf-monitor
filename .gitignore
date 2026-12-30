@@ -1,0 +1,26 @@
+# Runtime data, local databases, proxy configs, backups, logs
+work/
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.bak*
+
+# Secrets & local environment overrides
+*.env
+!config.example.env
+.env.*
+
+# Machine-specific live systemd unit files (use *.service.example templates)
+systemd/cf-*.service
+
+# Python cache & virtualenvs
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS / editor noise
+.DS_Store
+*.swp
+*.swo

@@ -1,0 +1,17 @@
+[Unit]
+Description=Cloudflare BestIP Tiered Low-Intensity Monitor (anonymous L0/L1/L2)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/cf-monitor
+ExecStart=/usr/bin/python3 %h/cf-monitor/monitor.py daemon --cycle 60
+Restart=on-failure
+RestartSec=30
+Nice=10
+MemoryMax=256M
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target

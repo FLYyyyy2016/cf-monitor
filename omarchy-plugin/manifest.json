@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.flyyyyy2016.cf-monitor",
+  "name": "CF Monitor",
+  "version": "1.0.0",
+  "author": "FLYyyyy2016",
+  "description": "Cloudflare IP tiered polling quality, IP pool browser, manual tagging, and history viewer",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "CF Monitor",
+    "description": "Shows AI/WEB qualified CF IP counts, 24h polling health, IP pool, and release history",
+    "category": "Network",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

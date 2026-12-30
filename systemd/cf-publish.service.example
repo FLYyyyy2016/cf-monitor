@@ -1,0 +1,13 @@
+[Unit]
+Description=Publish vetted WEB/AI CF IP lists to EdgeTunnel panel (guarded auto mode)
+After=network-online.target cf-monitor.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/cf-monitor
+ExecStart=/usr/bin/python3 %h/cf-monitor/publish.py --auto --push --ai-n 10 --web-n 10 --max-per-24 2
+Nice=10
+MemoryMax=128M
+Environment=PYTHONUNBUFFERED=1
+Environment=PANEL_ENV=%h/.config/cf-monitor/edgetunnel.env

@@ -1,0 +1,12 @@
+[Unit]
+Description=Refresh Cloudflare BestIP cold pool from community sources (bestcf)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/cf-monitor
+ExecStart=/usr/bin/python3 %h/cf-monitor/seed_pool.py --cidr-sample 40
+Nice=15
+MemoryMax=128M
+Environment=PYTHONUNBUFFERED=1
