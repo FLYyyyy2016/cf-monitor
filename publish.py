@@ -68,11 +68,10 @@ def pick_diverse(cands: list[dict], count: int, max_per_24: int,
 def make_label(prefix: str, x: dict) -> str:
     cc = x["eff_cc"] or "XX"
     colo = x["last_colo"] or ""
-    av = x["avail"]
-    sp = f"{x['last_speed_mbs']:.1f}M" if (x.get("last_speed_mbs") or 0) >= 0.1 else f"{x['p50'] or 0}ms"
+    ip = x.get("ip") or ""
     if colo:
-        return f"{prefix}-{cc}-{colo}-{av}%-{sp}"
-    return f"{prefix}-{cc}-{av}%-{sp}"
+        return f"{prefix}-{cc}-{colo}-{ip}"
+    return f"{prefix}-{cc}-{ip}"
 
 
 def build_lines(rows: list[dict], ai_n: int, web_n: int, max_per_24: int,

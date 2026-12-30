@@ -69,6 +69,7 @@ BarWidget {
     for (var i = 0; i < src.length; i++) {
       var item = src[i]
       if (!item) continue
+      if (f === "live" && !item.in_release) continue
       if (f === "ai" && !item.ai_ok) continue
       if (f === "web" && !item.web_ok) continue
       if (f === "active" && item.tier !== "active") continue
@@ -78,6 +79,7 @@ BarWidget {
       if (q.length > 0) {
         var hay = (
           String(item.ip || "") + " " +
+          String(item.node_label || "") + " " +
           String(item.colo || "") + " " +
           String(item.cc || "") + " " +
           String(item.tier || "") + " " +
@@ -930,51 +932,67 @@ BarWidget {
 
               Rectangle {
                 width: parent.width
-                height: Style.space(24)
+                height: modelData.node_label ? Style.space(36) : Style.space(24)
                 radius: Style.space(4)
                 color: topRowMouse.containsMouse ? root.bgSurfaceHover : "transparent"
 
-                RowLayout {
-                  anchors.fill: parent
+                Column {
+                  anchors.left: parent.left
+                  anchors.right: parent.right
+                  anchors.verticalCenter: parent.verticalCenter
                   anchors.leftMargin: Style.space(4)
                   anchors.rightMargin: Style.space(4)
-                  spacing: Style.space(6)
+                  spacing: 1
+
+                  RowLayout {
+                    width: parent.width
+                    spacing: Style.space(6)
+
+                    PlainText {
+                      Layout.preferredWidth: Style.space(116)
+                      elide: Text.ElideRight
+                      text: String(modelData.ip || "")
+                      font.pixelSize: Style.font.bodySmall
+                    }
+                    PlainText {
+                      Layout.preferredWidth: Style.space(58)
+                      text: String(modelData.cc || "--") + "/" + String(modelData.colo || "--")
+                      font.pixelSize: Style.font.caption
+                      color: root.textMuted
+                    }
+                    PlainText {
+                      Layout.preferredWidth: Style.space(36)
+                      horizontalAlignment: Text.AlignRight
+                      text: String(modelData.avail || 0) + "%"
+                      font.pixelSize: Style.font.caption
+                      color: root.availColor(modelData.avail)
+                    }
+                    PlainText {
+                      Layout.fillWidth: true
+                      horizontalAlignment: Text.AlignRight
+                      text: modelData.p50 ? String(modelData.p50) + "ms" : "--"
+                      font.pixelSize: Style.font.caption
+                      color: root.textMuted
+                    }
+                    PlainText {
+                      Layout.preferredWidth: Style.space(44)
+                      horizontalAlignment: Text.AlignRight
+                      font.pixelSize: Style.font.bodySmall
+                      font.bold: true
+                      color: root.topMode === "ai" ? root.colorGood : root.colorAccent
+                      text: root.topMode === "ai"
+                        ? "A" + Number(modelData.ai_score || 0).toFixed(1)
+                        : "W" + Number(modelData.web_score || 0).toFixed(1)
+                    }
+                  }
 
                   PlainText {
-                    Layout.preferredWidth: Style.space(116)
+                    visible: !!modelData.node_label
+                    width: parent.width
                     elide: Text.ElideRight
-                    text: String(modelData.ip || "")
-                    font.pixelSize: Style.font.bodySmall
-                  }
-                  PlainText {
-                    Layout.preferredWidth: Style.space(58)
-                    text: String(modelData.cc || "--") + "/" + String(modelData.colo || "--")
-                    font.pixelSize: Style.font.caption
-                    color: root.textMuted
-                  }
-                  PlainText {
-                    Layout.preferredWidth: Style.space(36)
-                    horizontalAlignment: Text.AlignRight
-                    text: String(modelData.avail || 0) + "%"
-                    font.pixelSize: Style.font.caption
-                    color: root.availColor(modelData.avail)
-                  }
-                  PlainText {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignRight
-                    text: modelData.p50 ? String(modelData.p50) + "ms" : "--"
-                    font.pixelSize: Style.font.caption
-                    color: root.textMuted
-                  }
-                  PlainText {
-                    Layout.preferredWidth: Style.space(44)
-                    horizontalAlignment: Text.AlignRight
-                    font.pixelSize: Style.font.bodySmall
-                    font.bold: true
-                    color: root.topMode === "ai" ? root.colorGood : root.colorAccent
-                    text: root.topMode === "ai"
-                      ? "A" + Number(modelData.ai_score || 0).toFixed(1)
-                      : "W" + Number(modelData.web_score || 0).toFixed(1)
+                    text: String(modelData.node_label || "")
+                    font.pixelSize: Style.font.caption - 1
+                    color: root.colorAccent
                   }
                 }
 
@@ -1064,6 +1082,7 @@ BarWidget {
           Repeater {
             model: [
               { id: "all", label: strings.t("filter.all") },
+              { id: "live", label: strings.t("filter.live") + (root.summaryInfo.live_count ? " (" + String(root.summaryInfo.live_count) + ")" : "") },
               { id: "ai", label: strings.t("filter.ai") },
               { id: "web", label: strings.t("filter.web") },
               { id: "active", label: strings.t("filter.active") },
@@ -1153,7 +1172,7 @@ BarWidget {
                 // Main row
                 Item {
                   width: parent.width
-                  height: Style.space(30)
+                  height: item.node_label ? Style.space(42) : Style.space(30)
 
                   MouseArea {
                     id: ipMouse
@@ -1181,7 +1200,24 @@ BarWidget {
                       PlainText {
                         text: String(item.ip || "")
                         font.pixelSize: Style.font.bodySmall
-                        font.bold: item.manual_tag === "pinned"
+                        font.bold: item.manual_tag === "pinned" || item.in_release
+                      }
+
+                      // Live badge pill
+                      Rectangle {
+                        visible: !!item.in_release
+                        height: Style.space(14)
+                        width: liveTxt.implicitWidth + Style.space(8)
+                        radius: Style.space(7)
+                        color: Util.alpha(root.colorAccent, 0.22)
+
+                        PlainText {
+                          id: liveTxt
+                          anchors.centerIn: parent
+                          text: strings.t("filter.live")
+                          font.pixelSize: Style.font.caption - 1
+                          color: root.colorAccent
+                        }
                       }
 
                       // Manual tag pill
@@ -1216,6 +1252,15 @@ BarWidget {
                         font.bold: item.ai_ok
                         color: item.ai_ok ? root.colorGood : root.textMuted
                       }
+                    }
+
+                    PlainText {
+                      visible: !!item.node_label
+                      width: parent.width
+                      elide: Text.ElideRight
+                      text: String(item.node_label || "")
+                      font.pixelSize: Style.font.caption - 1
+                      color: root.colorAccent
                     }
 
                     RowLayout {

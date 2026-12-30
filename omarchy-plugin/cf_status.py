@@ -84,9 +84,13 @@ def _parse_release_ips(text: str) -> list[dict[str, str]]:
     return items
 
 
-def _serialize_ip(row: dict[str, Any]) -> dict[str, Any]:
+def _serialize_ip(row: dict[str, Any], published_map: dict[str, str] | None = None) -> dict[str, Any]:
+    ip = clean_str(row.get("ip"), 45)
+    node_label = clean_str(published_map.get(ip, ""), 48) if published_map else ""
     return {
-        "ip": clean_str(row.get("ip"), 45),
+        "ip": ip,
+        "node_label": node_label,
+        "in_release": bool(node_label),
         "subnet24": clean_str(row.get("subnet24"), 20),
         "tier": clean_str(row.get("tier") or "cold", 12),
         "cc": clean_str(row.get("eff_cc"), 8),
@@ -258,27 +262,19 @@ def _build_snapshot(project_dir: str) -> dict[str, Any]:
             for k, (p, s, c) in sorted(fail_counts.items(), key=lambda kv: -kv[1][2])[:8]
         ]
 
-        # Full IP list ordered by usefulness: pinned first, then active, warm, cold, cooldown
-        sorted_all = sorted(
-            rows,
-            key=lambda x: (
-                0 if x.get("eff_manual") == "pinned" else 1,
-                TIER_ORDER.get(x.get("tier") or "cold", 9),
-                -float(x.get("ai_score") or 0.0),
-                -float(x.get("web_score") or 0.0),
-                x.get("ip") or "",
-            ),
-        )
-        ips_out = [_serialize_ip(r) for r in sorted_all[:MAX_IPS]]
-
         # Releases history
         releases_out = []
-        for r in con.execute(
+        published_map: dict[str, str] = {}
+        for idx, r in enumerate(con.execute(
             "SELECT id, ts, target, content, prev_content, summary "
             "FROM releases ORDER BY id DESC LIMIT ?",
             (MAX_RELEASES,),
-        ):
+        )):
             cur_items = _parse_release_ips(r["content"] or "")
+            if idx == 0:
+                for it in cur_items:
+                    if it["ip"] and it["label"]:
+                        published_map[it["ip"]] = it["label"]
             prev_items = _parse_release_ips(r["prev_content"] or "")
             cur_set = {x["ip"] for x in cur_items}
             prev_set = {x["ip"] for x in prev_items}
@@ -298,6 +294,20 @@ def _build_snapshot(project_dir: str) -> dict[str, Any]:
                 "removed_count": len(removed),
                 "preview": cur_items[:16],
             })
+
+        # Full IP list ordered by usefulness: pinned first, then live release, then active, warm, cold, cooldown
+        sorted_all = sorted(
+            rows,
+            key=lambda x: (
+                0 if x.get("eff_manual") == "pinned" else 1,
+                0 if (x.get("ip") or "") in published_map else 1,
+                TIER_ORDER.get(x.get("tier") or "cold", 9),
+                -float(x.get("ai_score") or 0.0),
+                -float(x.get("web_score") or 0.0),
+                x.get("ip") or "",
+            ),
+        )
+        ips_out = [_serialize_ip(r, published_map) for r in sorted_all[:MAX_IPS]]
 
         # Recent interesting events (manual feedback + L2 checks + non-ok L1/L0)
         events_out = []
@@ -322,8 +332,8 @@ def _build_snapshot(project_dir: str) -> dict[str, Any]:
                 "detail": clean_str(r["detail"], 60),
             })
 
-        best_ai = _serialize_ip(ai_ok_rows[0]) if ai_ok_rows else None
-        best_web = _serialize_ip(web_ok_rows[0]) if web_ok_rows else None
+        best_ai = _serialize_ip(ai_ok_rows[0], published_map) if ai_ok_rows else None
+        best_web = _serialize_ip(web_ok_rows[0], published_map) if web_ok_rows else None
 
         # Keep manual marks list quick to display
         manual_count = sum(1 for r in rows if r.get("eff_manual"))
@@ -345,6 +355,7 @@ def _build_snapshot(project_dir: str) -> dict[str, Any]:
                 "tiers": tiers,
                 "web_ok": len(web_ok_rows),
                 "ai_ok": len(ai_ok_rows),
+                "live_count": len(published_map),
                 "manual_count": manual_count,
                 "avail_24h": avail_24h,
                 "active_avail_24h": active_avail_24h,
@@ -357,8 +368,8 @@ def _build_snapshot(project_dir: str) -> dict[str, Any]:
             },
             "trend_24h": trend_24h,
             "failures_24h": failures_24h,
-            "top_ai": [_serialize_ip(r) for r in ai_ok_rows[:5]],
-            "top_web": [_serialize_ip(r) for r in web_ok_rows[:5]],
+            "top_ai": [_serialize_ip(r, published_map) for r in ai_ok_rows[:5]],
+            "top_web": [_serialize_ip(r, published_map) for r in web_ok_rows[:5]],
             "ips": ips_out,
             "releases": releases_out,
             "recent_events": events_out,
